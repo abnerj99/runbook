@@ -13,7 +13,7 @@ class JobExecutionError(Exception):
         self.duration_ms = duration_ms
 
 #Step 4/5 of JobRun
-@dramatiq.actor(max_retries=3)
+@dramatiq.actor(max_retries=1)
 def execute_job(job_id: int, job_run_id: int):
     db = SessionLocal() # worker db session
     job_run = None
