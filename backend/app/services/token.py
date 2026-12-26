@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from fastapi import HTTPException
 import jwt
 from ..core.config import settings
 
@@ -26,11 +27,19 @@ def create_access_token(user_id: int):
 
 
 def verify_access_token(token: str):
-    
-    payload = jwt.decode(
-        token,
-        SECRET_KEY,
-        algorithms=ALGORITHM
-    )
+    try:
 
-    return payload
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+            options={"require": ["exp","sub"]}
+        )
+
+        return payload
+    except jwt.InvalidTokenError as e:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Authentication Credentials",
+            headers={"WWW-Authenticate": "Bearer"}
+        ) from e
