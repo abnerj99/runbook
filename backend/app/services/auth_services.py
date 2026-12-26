@@ -1,6 +1,7 @@
 import stat
 from fastapi import Depends, HTTPException
-from pytest import Session
+from sqlalchemy.orm import Session
+from argon2.exceptions import VerifyMismatchError
 
 from app.db.crud import create_user, get_user_by_email, get_user_by_id
 from app.schemas.user import UserCreate, UserLogin
@@ -37,8 +38,9 @@ def verify_credentials(data: UserLogin, db: Session = Depends(get_db)):
     
     try:
         verify_password(user.password_hash, data.password)
-    except InvalidCredentialsError:
+    except (InvalidCredentialsError, VerifyMismatchError):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
+    
     return create_access_token(user.id)
 
 def get_current_user(
@@ -47,5 +49,13 @@ def get_current_user(
     ):
     payload = verify_access_token(token)
     user_id = payload["sub"]
+
+    user = get_user_by_id(db, user_id)
     
-    return get_user_by_id(db, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Authentication Credentials"
+        )
+
+    return user

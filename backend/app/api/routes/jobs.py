@@ -59,6 +59,13 @@ def get_project_jobs(project_id: int, db: Session = Depends(get_db), user: User 
 @router.get("/project/{project_id}/jobs/{job_id}")
 def get_project_job(project_id: int, job_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     job = get_one_project_job(db=db, user_id=user.id, project_id=project_id, job_id=job_id)
+
+    if not job:
+        raise HTTPException(
+            status_code=404,
+            detail="No job found."
+        )
+
     return job
 
 
