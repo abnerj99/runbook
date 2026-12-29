@@ -7,6 +7,7 @@ from app.schemas.user import UserRead
 from app.schemas import jobs
 from .models import *
 from app.db import models
+from sqlalchemy import update, func
 
 
 # Users
@@ -145,3 +146,48 @@ def update_job_run_failed(db: Session, job_run: JobRun, error: str, duration_ms:
     db.refresh(job_run)
 
     return job_run
+
+def update_job_run_running(db: Session, job_run: JobRun):
+    job_run.status = JobStatus.RUNNING
+
+    if job_run.started_at is None:
+        job_run.started_at = datetime.now(timezone.utc)
+
+    job_run.finished_at = None
+    job_run.error_message = None
+    job_run.status_code = None
+    job_run.duration_ms = None
+
+    db.commit()
+    db.refresh(job_run)
+
+    return job_run
+
+def claim_job_run(db: Session, job_run_id: int) -> bool:
+    stmt = (
+        update(JobRun)
+        .where(
+            JobRun.id == job_run_id,
+            JobRun.status.in_([
+                JobStatus.QUEUED,
+                JobStatus.RETRYING
+            ])
+        )
+        .values(
+            status=JobStatus.RUNNING,
+            started_at=func.coalesce(
+                JobRun.started_at, func.now()
+            ),
+            finished_at=None,
+            error_message=None,
+            status_code=None,
+            duration_ms=None
+        )
+    )
+
+    result = db.execute(stmt)
+    claimed = result.rowcount == 1
+
+    db.commit()
+
+    return claimed

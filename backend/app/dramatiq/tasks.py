@@ -22,10 +22,16 @@ def execute_job(job_id: int, job_run_id: int):
     try:
         job = get_job(db, job_id) 
         job_run = get_one_job_run(db, job_run_id)
-
-        if job is None or job_run is None:
-            raise ValueError("Job or JobRun not found.")
         
+        if job is None or job_run is None:
+            return
+
+        if job_run.job_id != job.id:
+            return
+
+        if not claim_job_run(db, job_run_id):
+            return
+
         print(f'Executing: {job.name}, {job.http_method}, {job.url}')
 
         result = run_job(job)
@@ -92,4 +98,4 @@ def run_job(job: Job):
         raise JobExecutionError(str(e), duration_ms) from e
 
 
-   
+
