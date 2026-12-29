@@ -128,6 +128,8 @@ def update_job_run_success(db: Session, job_run: JobRun, status_code, duration_m
     job_run.status_code = status_code
     job_run.finished_at = datetime.now(timezone.utc)
     job_run.duration_ms = duration_ms
+    job_run.error_message = None
+
     db.commit()
     db.refresh(job_run)
     return job_run
@@ -162,6 +164,25 @@ def update_job_run_running(db: Session, job_run: JobRun):
     db.refresh(job_run)
 
     return job_run
+def update_job_run_retrying(
+    db: Session,
+    job_run: JobRun,
+    error: str,
+    duration_ms: int | None = None,
+    status_code: int | None = None
+):
+    job_run.status = JobStatus.RETRYING
+    job_run.status_code = status_code
+    job_run.finished_at = None
+    job_run.error_message = error
+    job_run.duration_ms = duration_ms
+
+    db.commit()
+    db.refresh(job_run)
+
+    return job_run
+
+
 
 def claim_job_run(db: Session, job_run_id: int) -> bool:
     stmt = (
