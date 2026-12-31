@@ -17,21 +17,11 @@ def start_job_run(db: Session, job_id: int, user_id: int):
     new_job_run = create_job_run( 
         db=db,
         job_id=job_id,
-        status=JobStatus.RUNNING
+        status=JobStatus.QUEUED
     )
     # enqueue job, not executed immediately.
     execute_job.send(job_id=job_id, job_run_id = new_job_run.id)
 
     return new_job_run
 
-def should_retry(
-    method: HTTPMethod,
-    retryable_failure: bool,
-    current_retries: int,
-    max_retries: int
-) -> bool:
-    return (
-        retryable_failure
-        and method in (HTTPMethod.GET, HTTPMethod.HEAD)
-        and current_retries < max_retries
-    )
+

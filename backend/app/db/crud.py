@@ -105,6 +105,8 @@ def create_job_run(db: Session, job_id: int, status: str):
     new_job_run = models.JobRun(
         job_id = job_id,
         status = status,
+        started_at = None,
+        finished_at = None
 
     )
     db.add(new_job_run)
