@@ -21,8 +21,8 @@ class JobResponse(BaseModel):
 class JobRunResponse(BaseModel):
     job_id: int
     status: str
-    started_at: datetime 
-    finished_at: datetime | None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
     status_code: int | None
     duration_ms: int | None
     error_message: str | None

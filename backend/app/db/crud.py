@@ -101,10 +101,10 @@ def get_all_project_jobs(db: Session, user_id: int,
 # JobRuns
 #-----------------
 # Step 3/5 of JobRun -> Next: dramatiq/tasks.py
-def create_job_run(db: Session, job_id: int, status: str):
+def create_job_run(db: Session, job_id: int):
     new_job_run = models.JobRun(
         job_id = job_id,
-        status = status,
+        status = JobStatus.QUEUED,
         started_at = None,
         finished_at = None
 

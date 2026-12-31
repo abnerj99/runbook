@@ -31,7 +31,7 @@ def should_retry(
 ) -> bool:
     return (
         retryable_failure
-        and method in (HTTPMethod.GET, HTTPMethod.HEAD)
+        and method == HTTPMethod.GET
         and current_retries < max_retries
     )
 

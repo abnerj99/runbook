@@ -94,6 +94,7 @@ def test_start_job_run(client, auth_headers, job, db, enqueue_job):
     data = response.json()
     assert data["job_id"] == job.id
     assert data["status"] == "QUEUED"
+    assert data["started_at"] is None
     assert data["finished_at"] is None
     assert data["status_code"] is None
     assert data["error_message"] is None

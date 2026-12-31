@@ -119,13 +119,12 @@ class JobRun(Base):
         SQLENum(JobStatus, name="status"),
         nullable=False
     )
-    started_at: Mapped[datetime] = mapped_column(
+    started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
-        server_default=func.now(),
-        nullable=False
+        nullable=True
         )
     
-    finished_at: Mapped[datetime] = mapped_column(
+    finished_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True
         )
