@@ -4,3 +4,4 @@ class InvalidCredentialsError(Exception):
 class UserAlreadyExistsError(Exception):
     pass
 
+

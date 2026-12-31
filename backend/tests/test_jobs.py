@@ -93,13 +93,15 @@ def test_start_job_run(client, auth_headers, job, db, enqueue_job):
     assert response.status_code == 200
     data = response.json()
     assert data["job_id"] == job.id
-    assert data["status"] == "RUNNING"
+    assert data["status"] == "QUEUED"
+    assert data["started_at"] is None
     assert data["finished_at"] is None
     assert data["status_code"] is None
     assert data["error_message"] is None
     run = db.scalars(select(JobRun)).one()
     assert run.job_id == job.id
-    assert run.status == JobStatus.RUNNING
+    assert run.status == JobStatus.QUEUED
+    assert run.started_at is None
     enqueue_job.assert_called_once_with(job_id=job.id, job_run_id=run.id)
 
 
