@@ -48,7 +48,7 @@ def execute_job(job_id: int, job_run_id: int):
             if message is not None
             else 0
 )
-        job = get_job(db, job_id) 
+        job = get_job(db=db, job_id=job_id) 
         job_run = get_one_job_run(db, job_run_id)
         
         if job is None or job_run is None:

@@ -119,7 +119,8 @@ def get_job_run(db: Session, job_id: int, job_run_id: int, user_id: int):
     stmt = select(JobRun).join(Job).join(Project).where(Job.id == job_id, JobRun.id == job_run_id, Project.owner_id == user_id  )
     job_run = db.scalar(stmt)
     return job_run
-def get_job(db: Session, job_id):
+
+def get_job(db: Session, job_id: int):
     return db.get(Job, job_id)
 
 def get_one_job_run(db: Session, job_run_id: int):

@@ -45,6 +45,9 @@ def validate_url(url: str):
         raise ValueError("No resolved addresses.")
 
     for address in addresses:
+        if address[0] == socket.AF_INET6 and address[4][3] != 0:
+            raise ValueError("Scoped IPv6 addresses are prohibited.")
+        
         ip = address[4][0]
         ip_obj = ipaddress.ip_address(ip)
 
