@@ -48,5 +48,13 @@ def validate_url(url: str):
         ip = address[4][0]
         ip_obj = ipaddress.ip_address(ip)
 
+        if isinstance(ip_obj, ipaddress.IPv6Address):
+            if ip_obj.scope_id is not None:
+                raise ValueError("Scoped IPv6 addresses are prohibited.")
+            
+            if ip_obj.ipv4_mapped is not None:
+                ip_obj = ip_obj.ipv4_mapped
+
         if not ip_obj.is_global or ip_obj.is_multicast:
             raise ValueError("Prohibited IP address.")
+        

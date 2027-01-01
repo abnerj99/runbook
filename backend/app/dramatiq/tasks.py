@@ -119,19 +119,21 @@ def execute_job(job_id: int, job_run_id: int):
 # Step 5/5 of JobRun
 
 def run_job(job: Job):
+    # validate destination
+    try:
+        validate_url(job.url)
+
+    except ValueError as e:
+        raise JobExecutionError(
+            message="URL Validation Failed.",
+            duration_ms=0,
+            is_retryable=False
+        ) from e
+    
     start = time.perf_counter()
 
-
+    # Execute HTTP Request
     try:
-        try:
-            validate_url(job.url)
-        except ValueError as e:
-            raise JobExecutionError(
-                message="URL Validation Failed.",
-                duration_ms=0,
-                is_retryable=False
-            ) from e
-        
         response = httpx.request(
             method=job.http_method.value,
             url=job.url,
