@@ -7,6 +7,8 @@ from app.db.models import HTTPMethod, Job
 from app.db.crud import get_job, get_one_job_run, update_job_run_failed, update_job_run_retrying, update_job_run_success, claim_job_run
 from dramatiq.middleware import CurrentMessage
 
+from app.dramatiq.services import should_retry, validate_url
+
 
 MAX_RETRIES = 1
 
@@ -22,18 +24,6 @@ class JobExecutionError(Exception):
         self.duration_ms = duration_ms
         self.is_retryable = is_retryable
         self.status_code = status_code
-
-def should_retry(
-    method: HTTPMethod,
-    retryable_failure: bool,
-    current_retries: int,
-    max_retries: int
-) -> bool:
-    return (
-        retryable_failure
-        and method == HTTPMethod.GET
-        and current_retries < max_retries
-    )
 
 
 #Step 4/5 of JobRun
@@ -73,6 +63,7 @@ def execute_job(job_id: int, job_run_id: int):
             return
 
         print(f'Executing: {job.name}, {job.http_method}, {job.url}')
+
         try:
 
             result = run_job(job)
@@ -130,11 +121,23 @@ def execute_job(job_id: int, job_run_id: int):
 def run_job(job: Job):
     start = time.perf_counter()
 
+
     try:
+        try:
+            validate_url(job.url)
+        except ValueError as e:
+            raise JobExecutionError(
+                message="URL Validation Failed.",
+                duration_ms=0,
+                is_retryable=False
+            ) from e
+        
         response = httpx.request(
             method=job.http_method.value,
             url=job.url,
-            timeout=job.timeout_seconds
+            timeout=job.timeout_seconds,
+            follow_redirects=False,
+            trust_env=False
         )
 
         duration_ms = round(
@@ -158,7 +161,7 @@ def run_job(job: Job):
             "response": response,
             "duration_ms": duration_ms
         }
-
+    
     except httpx.RequestError as e:
         duration_ms = round(
             (time.perf_counter() - start) * 1000
