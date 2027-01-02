@@ -7,7 +7,15 @@ from app.db.models import HTTPMethod, Job
 from app.db.crud import get_job, get_one_job_run, update_job_run_failed, update_job_run_retrying, update_job_run_success, claim_job_run
 from dramatiq.middleware import CurrentMessage
 
+from app.dramatiq.services import should_retry, validate_url
 
+NETWORK_ERROR_MESSAGES = {
+    httpx.ConnectTimeout: "Connection timed out.",
+    httpx.ReadTimeout: "Response timed out.",
+    httpx.ConnectError: "Connection failed.",
+    httpx.WriteTimeout: "Request write timed out.",
+    httpx.PoolTimeout: "Connection pool timed out.",
+}
 MAX_RETRIES = 1
 
 class JobExecutionError(Exception):
@@ -22,18 +30,6 @@ class JobExecutionError(Exception):
         self.duration_ms = duration_ms
         self.is_retryable = is_retryable
         self.status_code = status_code
-
-def should_retry(
-    method: HTTPMethod,
-    retryable_failure: bool,
-    current_retries: int,
-    max_retries: int
-) -> bool:
-    return (
-        retryable_failure
-        and method == HTTPMethod.GET
-        and current_retries < max_retries
-    )
 
 
 #Step 4/5 of JobRun
@@ -58,7 +54,7 @@ def execute_job(job_id: int, job_run_id: int):
             if message is not None
             else 0
 )
-        job = get_job(db, job_id) 
+        job = get_job(db=db, job_id=job_id) 
         job_run = get_one_job_run(db, job_run_id)
         
         if job is None or job_run is None:
@@ -73,6 +69,7 @@ def execute_job(job_id: int, job_run_id: int):
             return
 
         print(f'Executing: {job.name}, {job.http_method}, {job.url}')
+
         try:
 
             result = run_job(job)
@@ -128,13 +125,27 @@ def execute_job(job_id: int, job_run_id: int):
 # Step 5/5 of JobRun
 
 def run_job(job: Job):
+    # validate destination
+    try:
+        validate_url(job.url)
+
+    except ValueError as e:
+        raise JobExecutionError(
+            message="URL Validation Failed.",
+            duration_ms=0,
+            is_retryable=False
+        ) from e
+    
     start = time.perf_counter()
 
+    # Execute HTTP Request
     try:
         response = httpx.request(
             method=job.http_method.value,
             url=job.url,
-            timeout=job.timeout_seconds
+            timeout=job.timeout_seconds,
+            follow_redirects=False,
+            trust_env=False
         )
 
         duration_ms = round(
@@ -158,7 +169,7 @@ def run_job(job: Job):
             "response": response,
             "duration_ms": duration_ms
         }
-
+    
     except httpx.RequestError as e:
         duration_ms = round(
             (time.perf_counter() - start) * 1000
@@ -169,9 +180,12 @@ def run_job(job: Job):
             httpx.ReadTimeout,
             httpx.ConnectError
         ))
-
+        message = NETWORK_ERROR_MESSAGES.get(
+            type(e),
+            "HTTP Request Failed."
+        )
         raise JobExecutionError(
-            message=str(e),
+            message=message,
             duration_ms=duration_ms,
             is_retryable=is_retryable
-        ) from e
+        ) from None

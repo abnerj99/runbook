@@ -56,7 +56,7 @@ def get_project_jobs(project_id: int, db: Session = Depends(get_db), user: User 
     )
     return jobs
 
-@router.get("/project/{project_id}/jobs/{job_id}")
+@router.get("/project/{project_id}/jobs/{job_id}", response_model=JobResponse)
 def get_project_job(project_id: int, job_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     job = get_one_project_job(db=db, user_id=user.id, project_id=project_id, job_id=job_id)
 
@@ -78,4 +78,49 @@ def post_job_run(job_id: int, db: Session = Depends(get_db), user: User = Depend
     new_job = start_job_run(db = db, job_id = job_id, user_id= user.id)
 
     return new_job
+
+@router.get(
+    "/jobs/{job_id}/runs/{job_run_id}",
+    response_model=JobRunResponse
+)
+def get_single_job_run(
+    job_id: int,
+    job_run_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+    # Retrieve authorized JobRun
+    job_run = get_job_run(
+        db=db,
+        job_id=job_id,
+        job_run_id=job_run_id,
+        user_id = user.id
+    )
+    # Handle missing JobRun
+    if not job_run:
+        raise HTTPException(
+            status_code=404,
+            detail="No job run found."
+        )
+    # Return JobRun
+    return job_run
+
+
+
+@router.get("/jobs/{job_id}/runs",
+            response_model=list[JobRunResponse])
+def get_job_runs(job_id: int, db: Session = Depends(get_db),
+                 user: User = Depends(get_current_user)):
+    # 1.
+    job = get_job_by_ids(db, user_id=user.id, job_id = job_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not Found."
+        )
+    job_history = get_all_job_runs(db, user_id=user.id, job_id=job_id)
+    return job_history
+
+
 

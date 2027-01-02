@@ -1,7 +1,7 @@
 from annotated_types import T
 import pytest
 import httpx
-
+import socket
 from unittest.mock import Mock
 from sqlalchemy.orm import Session
 from app.dramatiq import tasks as worker
@@ -294,3 +294,66 @@ def test_worker_persistence_failure(
 
     assert job_run.status == JobStatus.RUNNING
     mock_http.assert_called_once()
+
+
+def test_worker_rejects_unsafe_url(db, job, monkeypatch, worker_session):
+    job.url = "http://127.0.0.1"
+    db.commit()
+
+    job_run = create_job_run(db, job.id)
+
+    # Mock DNS resolution
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("127.0.0.1", 0)
+            )
+        ]
+    )
+
+    # Detect any attempted HTTP request
+    request_mock = Mock()
+    monkeypatch.setattr(httpx, "request", request_mock)
+
+    # Execute worker synchronously
+    worker.execute_job.fn(job.id, job_run.id)
+
+    db.refresh(job_run)
+
+    assert job_run.status == JobStatus.FAILED
+    assert job_run.error_message == "URL Validation Failed."
+    assert job_run.finished_at is not None
+    assert job_run.status_code is None
+
+    request_mock.assert_not_called()
+
+@pytest.mark.parametrize("exception_type, expected", [
+    (httpx.ConnectTimeout, "Connection timed out."),
+    (httpx.ReadTimeout, "Response timed out."),
+    (httpx.ConnectError, "Connection failed."),
+    (httpx.WriteTimeout, "Request write timed out."),
+    (httpx.ReadError, "HTTP Request Failed."),
+])
+def test_safe_network_error_messages(
+    job, monkeypatch, exception_type, expected
+):
+    monkeypatch.setattr(
+        worker, "validate_url", lambda url: None
+    )
+
+    def mock_request(*args, **kwargs):
+        raise exception_type("Sensitive information")
+
+    monkeypatch.setattr(httpx, "request", mock_request)
+
+    with pytest.raises(worker.JobExecutionError) as exc:
+        worker.run_job(job)
+
+    assert str(exc.value) == expected
+    assert "Sensitive information" not in str(exc.value)
