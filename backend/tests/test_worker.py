@@ -332,3 +332,28 @@ def test_worker_rejects_unsafe_url(db, job, monkeypatch, worker_session):
     assert job_run.status_code is None
 
     request_mock.assert_not_called()
+
+@pytest.mark.parametrize("exception_type, expected", [
+    (httpx.ConnectTimeout, "Connection timed out."),
+    (httpx.ReadTimeout, "Response timed out."),
+    (httpx.ConnectError, "Connection failed."),
+    (httpx.WriteTimeout, "Request write timed out."),
+    (httpx.ReadError, "HTTP Request Failed."),
+])
+def test_safe_network_error_messages(
+    job, monkeypatch, exception_type, expected
+):
+    monkeypatch.setattr(
+        worker, "validate_url", lambda url: None
+    )
+
+    def mock_request(*args, **kwargs):
+        raise exception_type("Sensitive information")
+
+    monkeypatch.setattr(httpx, "request", mock_request)
+
+    with pytest.raises(worker.JobExecutionError) as exc:
+        worker.run_job(job)
+
+    assert str(exc.value) == expected
+    assert "Sensitive information" not in str(exc.value)

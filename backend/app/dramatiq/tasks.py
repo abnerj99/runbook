@@ -9,7 +9,13 @@ from dramatiq.middleware import CurrentMessage
 
 from app.dramatiq.services import should_retry, validate_url
 
-
+NETWORK_ERROR_MESSAGES = {
+    httpx.ConnectTimeout: "Connection timed out.",
+    httpx.ReadTimeout: "Response timed out.",
+    httpx.ConnectError: "Connection failed.",
+    httpx.WriteTimeout: "Request write timed out.",
+    httpx.PoolTimeout: "Connection pool timed out.",
+}
 MAX_RETRIES = 1
 
 class JobExecutionError(Exception):
@@ -174,9 +180,12 @@ def run_job(job: Job):
             httpx.ReadTimeout,
             httpx.ConnectError
         ))
-
+        message = NETWORK_ERROR_MESSAGES.get(
+            type(e),
+            "HTTP Request Failed."
+        )
         raise JobExecutionError(
-            message=str(e),
+            message=message,
             duration_ms=duration_ms,
             is_retryable=is_retryable
-        ) from e
+        ) from None
