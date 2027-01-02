@@ -107,3 +107,20 @@ def get_single_job_run(
 
 
 
+@router.get("/jobs/{job_id}/runs",
+            response_model=list[JobRunResponse])
+def get_job_runs(job_id: int, db: Session = Depends(get_db),
+                 user: User = Depends(get_current_user)):
+    # 1.
+    job = get_job_by_ids(db, user_id=user.id, job_id = job_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not Found."
+        )
+    job_history = get_all_job_runs(db, user_id=user.id, job_id=job_id)
+    return job_history
+
+
+
