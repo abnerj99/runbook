@@ -48,7 +48,15 @@ def get_current_user(
         token: str = Depends(oauth2_scheme),
     ):
     payload = verify_access_token(token)
-    user_id = payload["sub"]
+
+    try:
+        user_id = int(payload["sub"])
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Authentication Credentials",
+            headers={"WWW-Authenticate": "Bearer"}
+        ) from None
 
     user = get_user_by_id(db, user_id)
     

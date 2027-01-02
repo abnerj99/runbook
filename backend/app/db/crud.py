@@ -28,10 +28,10 @@ def get_user_by_email(db: Session, email: str):
     user = db.scalar(stmt)
     return user
 
+
 def get_user_by_id(db: Session, user_id: int):
-    stmt = select(User).where(User.id == int(user_id))
-    user = db.scalar(stmt)
-    return user
+    stmt = select(User).where(User.id == user_id)
+    return db.scalar(stmt)
 
 # Projects
 #--------------
@@ -125,6 +125,19 @@ def get_job(db: Session, job_id: int):
 
 def get_one_job_run(db: Session, job_run_id: int):
     return db.get(JobRun, job_run_id)
+
+def get_all_job_runs(db: Session, user_id: int, job_id: int):
+    stmt = select(JobRun).join(Job).join(Project).where(
+        Job.id == job_id,
+        Project.owner_id == user_id
+    ).order_by(JobRun.id.desc())
+
+    return db.scalars(stmt).all()
+
+
+#------------------------
+# Worker Operations:
+# -----------------------
 
 def update_job_run_success(db: Session, job_run: JobRun, status_code, duration_ms: int):
     job_run.status = JobStatus.SUCCESS
